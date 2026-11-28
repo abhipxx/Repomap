@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# RepoMap — Interactive GitHub Codebase Blueprints via Claude MCP
 
-## Getting Started
+**RepoMap** is a GitHub Codebase Onboarding & Visual Blueprint platform powered by your own Claude client over a remote **Model Context Protocol (MCP)** server — with **zero AI APIs, zero LLM SDKs, and zero AI keys inside the app**.
 
-First, run the development server:
+## Architecture
+
+1. **Claude Reads the Codebase:** Your Claude Desktop / Claude Code client connects to RepoMap's stateless Streamable HTTP MCP server at `/api/mcp` and invokes `fetch_github_repo_context`.
+2. **RepoMap Stores & Renders:** Claude analyzes the repository structure, manifests, and README, then calls `create_or_update_repo_guide` to store a Mermaid.js architecture diagram, dual-audience summaries (Engineer + Product Manager), and structured module cards.
+3. **Human-in-the-Loop Editing & Public Sharing:** Teams inspect, refine, and publish blueprints via `/edit/[slug]` and share permanent onboarding URLs at `/guide/[slug]` with embeddable README badges.
+
+## Quick Start
+
+### 1. Install Dependencies
+
+```bash
+npm install
+```
+
+### 2. Run Locally (Zero-Config In-Memory Mode)
+
+RepoMap includes a pre-seeded `expressjs/express` blueprint and an automatic in-memory fallback store, so it runs immediately without any `.env.local`:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) and click **Launch Demo Workspace** (`demo@repomap.dev` / `demo1234`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 3. Optional: Configure Supabase Persistence
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Copy `.env.example` to `.env.local` and fill in your Supabase URL, anon key, and service role key.
+2. Run [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor to create the `guides` table, RLS policies, and pre-seed `expressjs/express`.
 
-## Learn More
+## Connecting Claude Desktop via Remote MCP
 
-To learn more about Next.js, take a look at the following resources:
+Add this to your `claude_desktop_config.json`:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```json
+{
+  "mcpServers": {
+    "repomap": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://localhost:3000/api/mcp"
+      ]
+    }
+  }
+}
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Replace `http://localhost:3000` with your deployed app URL in production.
 
-## Deploy on Vercel
+### Exposed MCP Tools
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- `fetch_github_repo_context` (`{ repo_url }`): Fetches a filtered file tree (excluding `node_modules`, `.git`, lockfiles, and binaries), dependency manifests (`package.json`, `requirements.txt`, `pyproject.toml`, `go.mod`, `Cargo.toml`), and `README.md` via GitHub's REST API.
+- `create_or_update_repo_guide` (`{ repo_url, title, tldr_summary, pm_summary, tech_stack, mermaid_diagram, modules }`): Upserts the guide and returns both the Editor URL (`/edit/{slug}`) and Live Public URL (`/guide/{slug}`).
+- `list_repo_guides` (`{}`): Lists all saved guides (`title`, `slug`, `repo_url`, `updated_at`).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Verification
+
+```bash
+npm run build
+```
